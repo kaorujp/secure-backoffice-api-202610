@@ -4,8 +4,11 @@ import { z, ZodTypeAny } from "zod";
 
 // ログイン入力スキーマ
 export const loginSchema = z.object({
-  email: z.string().trim().email("有効なメールアドレスを入力してください"),
-  password: z.string().min(8, "パスワードは8文字以上必須です"),
+  email: z.string().trim().email("有効なメールアドレスを入力してください").max(255),
+  password: z
+    .string()
+    .min(8, "パスワードは8文字以上必須です")
+    .max(128, "パスワードは128文字以内で入力してください"),
 });
 
 // 顧客登録スキーマ（サニタイズを兼ねたtrimと形式制限）
