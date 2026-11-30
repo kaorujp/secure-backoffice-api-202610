@@ -38,6 +38,10 @@ if (!envResult.success) {
   process.exit(1);
 }
 
+// ユーザー不在時のタイミング差を防ぐためのダミーArgon2idハッシュ
+const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=65536,t=3,p=4$FNFY62u1aIXLQu+vGq2r4w$V+DfMTaT74scrYpBRDhPq1+7Vbtzg/DVoS9f3ktYwIE";
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -77,6 +81,8 @@ app.post(
         .limit(1);
 
       if (!user) {
+        // タイミング攻撃対策としてダミーハッシュの検証を実行し処理時間を揃える
+        await verifyPassword(DUMMY_PASSWORD_HASH, password).catch(() => false);
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
@@ -95,7 +101,7 @@ app.post(
       const token = jwt.sign(
         { userId: user.id, role: user.role },
         process.env.JWT_SECRET as string,
-        { expiresIn: "1d" }
+        { algorithm: "HS256", expiresIn: "1d" }
       );
 
       res.cookie("auth_token", token, {
@@ -125,6 +131,26 @@ app.post(
     }
   }
 );
+
+// POST /api/auth/logout
+app.post("/api/auth/logout", authenticateJWT, (req: Request, res: Response) => {
+  const ipAddress = req.ip || req.socket.remoteAddress || "unknown";
+
+  res.clearCookie("auth_token", {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+  });
+
+  logAuditAsync({
+    userId: req.user!.userId,
+    action: "LOGOUT",
+    target: "auth",
+    ipAddress,
+  });
+
+  return res.status(200).json({ message: "ログアウトしました" });
+});
 
 // GET /api/customers
 app.get(
