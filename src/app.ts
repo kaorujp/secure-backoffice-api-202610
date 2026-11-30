@@ -86,8 +86,18 @@ app.post(
         .limit(1);
 
       if (!user) {
+<<<<<<< HEAD
         // タイミング攻撃対策としてダミーハッシュの検証を実行し処理時間を揃える
         await verifyPassword(DUMMY_PASSWORD_HASH, password).catch(() => false);
+=======
+        logAuditAsync({
+          userId: null,
+          action: "LOGIN_FAILED",
+          target: "auth",
+          details: { reason: "user_not_found", email },
+          ipAddress,
+        });
+>>>>>>> feat/16-seed-guard-and-audit
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
