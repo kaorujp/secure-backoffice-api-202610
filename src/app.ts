@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { eq } from "drizzle-orm";
@@ -41,7 +42,9 @@ if (!envResult.success) {
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+app.set("trust proxy", 1);
+app.use(helmet());
+app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use("/api", apiLimiter);
 
