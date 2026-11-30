@@ -3,7 +3,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { users, customers } from "./db/schema";
@@ -19,8 +19,10 @@ import {
   customerCreateSchema,
   customerUpdateSchema,
   customerIdParamSchema,
+  paginationQuerySchema,
   validateBody,
   validateParams,
+  validateQuery,
 } from "./validators/common.validator";
 
 dotenv.config();
@@ -155,30 +157,47 @@ app.post("/api/auth/logout", authenticateJWT, (req: Request, res: Response) => {
   return res.status(200).json({ message: "ログアウトしました" });
 });
 
-// GET /api/customers
+// GET /api/customers（ページネーション・ソート順固定対応）
 app.get(
   "/api/customers",
   authenticateJWT,
   authorizeRoles("admin", "staff", "auditor"),
+  validateQuery(paginationQuerySchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { limit, offset } = res.locals.validatedQuery as z.infer<
+        typeof paginationQuerySchema
+      >;
       const ipAddress = req.ip || req.socket.remoteAddress || "unknown";
-      const allCustomers = await db.select().from(customers);
+      const customerList = await db
+        .select()
+        .from(customers)
+        .orderBy(desc(customers.createdAt))
+        .limit(limit)
+        .offset(offset);
 
       const responseData =
         req.user!.role === "admin"
-          ? allCustomers
-          : allCustomers.map(maskCustomerData);
+          ? customerList
+          : customerList.map(maskCustomerData);
 
       logAuditAsync({
         userId: req.user!.userId,
         action: "READ_CUSTOMERS",
         target: "customers",
-        details: { count: allCustomers.length, masked: req.user!.role !== "admin" },
+        details: {
+          count: customerList.length,
+          limit,
+          offset,
+          masked: req.user!.role !== "admin",
+        },
         ipAddress,
       });
 
-      return res.status(200).json({ customers: responseData });
+      return res.status(200).json({
+        customers: responseData,
+        pagination: { limit, offset },
+      });
     } catch (err) {
       next(err);
     }
@@ -208,6 +227,9 @@ app.post(
         })
         .returning();
 
+      const responseData =
+        req.user!.role === "admin" ? created : maskCustomerData(created);
+
       logAuditAsync({
         userId: req.user!.userId,
         action: "CREATE_CUSTOMER",
@@ -216,7 +238,7 @@ app.post(
         ipAddress,
       });
 
-      return res.status(201).json({ customer: created });
+      return res.status(201).json({ customer: responseData });
     } catch (err) {
       next(err);
     }
