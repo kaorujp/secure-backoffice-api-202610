@@ -26,7 +26,7 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: varchar("id", { length: 36 }).primaryKey().$defaultFn(() => crypto.randomUUID()),
-    userId: varchar("user_id", { length: 36 }).notNull().references(() => users.id),
+    userId: varchar("user_id", { length: 36 }).references(() => users.id, { onDelete: "set null" }),
     action: varchar("action", { length: 100 }).notNull(),
     target: varchar("target", { length: 100 }).notNull(),
     details: text("details"),

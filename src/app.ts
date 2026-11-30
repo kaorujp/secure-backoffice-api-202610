@@ -77,6 +77,13 @@ app.post(
         .limit(1);
 
       if (!user) {
+        logAuditAsync({
+          userId: null,
+          action: "LOGIN_FAILED",
+          target: "auth",
+          details: { reason: "user_not_found", email },
+          ipAddress,
+        });
         return res.status(401).json({ error: "メールアドレスまたはパスワードが正しくありません" });
       }
 
