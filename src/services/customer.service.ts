@@ -14,9 +14,10 @@ export const maskCustomerData = (customer: Customer) => {
   );
 
   const totalDigits = customer.phone.replace(/\D/g, "").length;
+  const visibleDigits = totalDigits <= 4 ? 0 : 4;
   let seen = 0;
   const maskedPhone = customer.phone.replace(/\d/g, (d) =>
-    ++seen <= totalDigits - 4 ? "*" : d
+    ++seen <= totalDigits - visibleDigits ? "*" : d
   );
 
   return {
