@@ -14,6 +14,7 @@ import { apiLimiter, loginLimiter } from "./middlewares/rateLimit.middleware";
 import { verifyPassword } from "./services/auth.service";
 import { maskCustomerData } from "./services/customer.service";
 import { recordAuditLog } from "./services/audit.service";
+import { demoHtml, demoCss, demoJs } from "./demo";
 import {
   loginSchema,
   customerCreateSchema,
@@ -54,9 +55,21 @@ app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use("/api", apiLimiter);
 
-// ヘルスチェック ＆ ブラウザのfavicon自動リクエスト対策
-app.get("/", (_req: Request, res: Response) => {
+// ヘルスチェック（ブラウザアクセス時はデモUI、APIクライアントにはJSONを返却）
+app.get("/", (req: Request, res: Response) => {
+  if (req.headers.accept?.includes("text/html")) {
+    return res.status(200).type("html").send(demoHtml);
+  }
   return res.status(200).json({ status: "ok", service: "secure-backoffice-api" });
+});
+app.get("/demo", (_req: Request, res: Response) => {
+  return res.status(200).type("html").send(demoHtml);
+});
+app.get("/demo.css", (_req: Request, res: Response) => {
+  return res.status(200).type("text/css; charset=utf-8").send(demoCss);
+});
+app.get("/demo.js", (_req: Request, res: Response) => {
+  return res.status(200).type("application/javascript; charset=utf-8").send(demoJs);
 });
 app.get("/favicon.ico", (_req: Request, res: Response) => {
   return res.status(204).end();
